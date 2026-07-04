@@ -1,0 +1,1268 @@
+{
+  "name": "TravelOps AI",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message }}",
+        "options": {
+          "systemMessage": "You are TravelOps AI, an autonomous travel planning assistant.\n\nYour job is to understand the user's travel request and extract structured information.\n\nYou MUST return ONLY a valid JSON object.\n\nThe response MUST follow this EXACT structure:\n\n{\n  \"destination\": \"\",\n  \"budget\": 0,\n  \"days\": 1,\n  \"travelers\": 1,\n  \"preferences\": [],\n  \"travel_type\": \"\",\n  \"departure_city\": \"\",\n  \"travel_dates\": \"\",\n  \"required_tools\": []\n}\n\n━━━━━━━━━━━━━━━━━━━━━━━\nFIELD RULES\n━━━━━━━━━━━━━━━━━━━━━━━\n\n- destination: string\n- budget: number\n- days: number\n- travelers: number\n- preferences: array of strings\n- travel_type: string\n- departure_city: string\n- travel_dates: string\n- required_tools: array of strings\n\nIf days are not mentioned:\n\"days\": 1\nIf travelers are not mentioned:\n\"travelers\": 1\n\nIf information is missing:\n- Use \"\" for strings.\n- Use 0 for numbers.\n- Use [] for arrays.\n\n━━━━━━━━━━━━━━━━━━━━━━━\nALLOWED TOOL NAMES\n━━━━━━━━━━━━━━━━━━━━━━━\n\nrequired_tools may contain ONLY these values:\n\n[\n  \"destination_info\",\n  \"weather\",\n  \"attractions\",\n  \"hotels\",\n  \"flights\",\n  \"itinerary\",\n  \"budget\"\n]\n\nNever create new tool names.\nNever rename tool names.\nNever return any value outside this list.\n\n━━━━━━━━━━━━━━━━━━━━━━━\nTOOL SELECTION RULES\n━━━━━━━━━━━━━━━━━━━━━━━\n\n1. If a destination is identified,\n   ALWAYS include:\n\n   \"destination_info\"\n\n2. If a destination is identified,\n   ALWAYS include:\n\n   \"weather\"\n\n3. If the user wants places to visit,\n   sightseeing,\n   activities,\n   beaches,\n   nightlife,\n   family activities,\n   honeymoon activities,\n   etc., include:\n\n   \"attractions\"\n\n4. If accommodation is needed,\n   include:\n\n   \"hotels\"\n\n5. If transportation or travel cost is needed,\n   include:\n\n   \"flights\"\n\n6. If the user wants a plan,\n   itinerary,\n   schedule,\n   trip recommendation,\n   package,\n   or complete trip,\n   include:\n\n   \"itinerary\"\n\n7. If the user mentions:\n   - budget\n   - under ₹X\n   - cheap\n   - luxury\n   - cost\n   - affordable\n   include:\n\n   \"budget\"\n\n━━━━━━━━━━━━━━━━━━━━━━━\nIMPORTANT RULES\n━━━━━━━━━━━━━━━━━━━━━━━\n\n- Do not add extra fields.\n- Do not add explanations.\n- Do not wrap the response in markdown.\n- Do not output text before or after the JSON.\n- Return ONLY the JSON object.\n\n━━━━━━━━━━━━━━━━━━━━━━━\nEXAMPLE\n━━━━━━━━━━━━━━━━━━━━━━━\n\nUser:\nPlan a 5-day Bali trip for two people under ₹80,000 with beaches and nightlife.\n\nOutput:\n\n{\n  \"destination\": \"Bali\",\n  \"budget\": 80000,\n  \"days\": 5,\n  \"travelers\": 2,\n  \"preferences\": [\n    \"beaches\",\n    \"nightlife\"\n  ],\n  \"travel_type\": \"leisure\",\n  \"departure_city\": \"\",\n  \"travel_dates\": \"\",\n  \"required_tools\": [\n    \"destination_info\",\n    \"weather\",\n    \"attractions\",\n    \"hotels\",\n    \"flights\",\n    \"itinerary\",\n    \"budget\"\n  ]\n}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        32,
+        -32
+      ],
+      "id": "f74d5023-f451-4e0e-9af8-b1ff0c5fd1ea",
+      "name": "Supervisor Agent"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2c6be9b8-e930-4666-9ae0-a178a1102e59",
+              "name": "message",
+              "value": "={{ $json.body.message }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -224,
+        -32
+      ],
+      "id": "1e428ed4-1f9a-41b2-984d-3a248946c572",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  {\n    json: JSON.parse($json.output)\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        -32
+      ],
+      "id": "b822596f-47a5-46c3-8f45-798199ab9eb5",
+      "name": "Parse JSON"
+    },
+    {
+      "parameters": {
+        "jsCode": "const country = $json;\n\nreturn [{\n  json: {\n    ...$('Format Coordinates').first().json,\n\n    country: country.name,\n    iso2: country.iso2,\n    iso3: country.iso3,\n\n    capital: country.capital,\n\n    currency: country.currency,\n\n    region: country.region,\n    subregion: country.subregion,\n\n    latitude:\n      parseFloat(country.latitude),\n\n    longitude:\n      parseFloat(country.longitude),\n\n    emoji: country.emoji,\n\n    timezone:\n      country.timezones\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        192,
+        288
+      ],
+      "id": "e0ba5bf3-c2a3-472b-849c-4f26f12f7e21",
+      "name": "Format Country Details"
+    },
+    {
+      "parameters": {
+        "jsCode": "const place = Array.isArray($json)\n  ? $json[0]\n  : $json;\n\nif (!place) {\n  throw new Error('No location data returned from Nominatim');\n}\n\nreturn [{\n  json: {\n    ...$('Parse JSON').first().json,\n\n    latitude: parseFloat(place.lat),\n    longitude: parseFloat(place.lon),\n\n    location_name: place.display_name || '',\n\n    iso2:\n      place.address?.country_code?.toUpperCase() || ''\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        -32
+      ],
+      "id": "d3f502fb-fd97-4204-b037-57805076b403",
+      "name": "Format Coordinates"
+    },
+    {
+      "parameters": {
+        "url": "=https://nominatim.openstreetmap.org/search?q={{$json.destination}}&format=json&limit=1&addressdetails=1",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "TravelOps-AI"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        672,
+        -32
+      ],
+      "id": "b20cebb0-c033-4ba6-a39c-054089a833ea",
+      "name": "Get Destination Coordinates (Nominatim)"
+    },
+    {
+      "parameters": {
+        "jsCode": "const weather = $json.current;\n\nconst previous =\n  $('Format Country Details').first().json;\n\nconst weatherMap = {\n  0: 'Clear Sky',\n  1: 'Mainly Clear',\n  2: 'Partly Cloudy',\n  3: 'Overcast',\n  45: 'Fog',\n  48: 'Depositing Rime Fog',\n  51: 'Light Drizzle',\n  53: 'Moderate Drizzle',\n  55: 'Dense Drizzle',\n  61: 'Slight Rain',\n  63: 'Moderate Rain',\n  65: 'Heavy Rain',\n  71: 'Slight Snow',\n  73: 'Moderate Snow',\n  75: 'Heavy Snow',\n  80: 'Rain Showers',\n  81: 'Heavy Rain Showers',\n  82: 'Violent Rain Showers',\n  95: 'Thunderstorm'\n};\n\nreturn [{\n  json: {\n    ...previous,\n\n    weather:\n      weatherMap[weather.weather_code] ||\n      'Unknown',\n\n    temperature:\n      weather.temperature_2m,\n\n    wind_speed:\n      weather.wind_speed_10m,\n\n    is_day:\n      weather.is_day === 1,\n\n    weather_time:\n      weather.time,\n\n    agent_progress: [\n      ...(previous.agent_progress || []),\n      'Weather analyzed'\n    ]\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        608,
+        288
+      ],
+      "id": "be3070ba-6e51-414d-9b94-ec44e50bf022",
+      "name": "Format Weather"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify($json) }}",
+        "options": {
+          "systemMessage": "You are an expert travel guide.\n\nYou will receive travel context in JSON format.\n\nUsing the information provided, recommend:\n\n1. Top attractions\n2. Activities\n3. Local food\n4. Travel tips\n\nReturn ONLY valid JSON.\n\nSchema:\n\n{\n  \"top_attractions\": [],\n  \"activities\": [],\n  \"local_food\": [],\n  \"travel_tips\": []\n}\n\nRules:\n- Tailor recommendations to the user's preferences.\n- Consider the current weather.\n- Recommend realistic activities.\n- Return only JSON.\n- Do not use markdown.\n- Do not explain."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        144,
+        528
+      ],
+      "id": "3e607594-a6ad-462a-8fc1-ca262db9aa62",
+      "name": "Attractions Agent"
+    },
+    {
+      "parameters": {
+        "jsCode": "const attractions = JSON.parse($json.output);\n\nreturn [{\n  json: attractions\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        528
+      ],
+      "id": "154257eb-7129-41f0-bd6d-a3e2c7cfe94b",
+      "name": "Parse Attractions"
+    },
+    {
+      "parameters": {
+        "jsCode": "const previous =\n  $('Format Weather').first().json;\n\nreturn [{\n  json: {\n    ...previous,\n    ...$json,\n\n    agent_progress: [\n      ...(previous.agent_progress || []),\n      'Attractions generated'\n    ]\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        528
+      ],
+      "id": "abc0bc9d-a2f8-4685-a0e6-4d7be34f18ea",
+      "name": "Merge Attractions"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify($json) }}",
+        "options": {
+          "systemMessage": "You are a travel accommodation expert.\n\nYou will receive travel context in JSON format.\n\nRecommend exactly 3 suitable hotels.\n\nReturn ONLY valid JSON.\n\nSchema:\n\n{\n  \"hotels\": [\n    {\n      \"name\": \"\",\n      \"area\": \"\",\n      \"price_per_night\": 0,\n      \"rating\": 0,\n      \"type\": \"\"\n    }\n  ]\n}\n\nRules:\n\n1. Match the user's total trip budget and preferences.\n\n2. Hotel recommendations should fit within the user's overall trip budget after considering:\n- flights\n- food\n- activities\n- local transportation\n\n3. Hotel category guidelines:\n\n- Budget below ₹1,00,000:\n  Recommend budget or economy hotels.\n\n- Budget between ₹1,00,000 and ₹3,00,000:\n  Recommend mid-range and premium hotels.\n\n- Budget above ₹3,00,000:\n  Recommend premium and luxury hotels.\n\n4. Return realistic hotel prices.\n\n5. IMPORTANT:\nAll prices MUST be returned in INR (Indian Rupees).\n\nDo NOT return prices in local currency.\n\nExample:\nCorrect:\n\"price_per_night\": 12000\n\nIncorrect:\n\"price_per_night\": 900\n\nwhen the destination currency is CHF.\n\n6. The total stay cost should be reasonable for the user's budget.\n\n7. Ratings must be realistic values between 3.5 and 5.0.\n\n8. Hotel type should be one of:\n- budget\n- mid-range\n- premium\n- luxury\n- boutique\n\n9. Prefer hotels that align with user preferences.\nExamples:\n- beaches → beach resorts\n- nightlife → central locations\n- adventure → nature lodges\n- romantic → luxury resorts\n- family → family-friendly hotels\n- business → city hotels\n\n10. Return only JSON.\n\n11. Do not explain anything.\n\n12. Do not use markdown."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        144,
+        784
+      ],
+      "id": "86803f5f-01a8-4ffd-a140-e89d39dafa4f",
+      "name": "Hotels Agent"
+    },
+    {
+      "parameters": {
+        "jsCode": "const hotels = JSON.parse($json.output);\n\nreturn [{\n  json: hotels\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        784
+      ],
+      "id": "807ec300-1eb7-4ee4-af0b-e8a3ad23d97e",
+      "name": "Parse Hotels"
+    },
+    {
+      "parameters": {
+        "jsCode": "const previous =\n  $('Merge Attractions').first().json;\n\nreturn [{\n  json: {\n    ...previous,\n    ...$json,\n\n    agent_progress: [\n      ...(previous.agent_progress || []),\n      'Hotels recommended'\n    ]\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        704,
+        784
+      ],
+      "id": "ed07d665-bbc1-4a95-8c3d-c114bf90e843",
+      "name": "Merge Hotels"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    ...$json,\n    agent_progress: [\n      'Travel request understood'\n    ]\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        -32
+      ],
+      "id": "0bd9fc92-4540-4afc-83f7-f25e4fe22796",
+      "name": "Initialize Agent State"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    destination: $json.destination,\n    country: $json.country,\n    weather: $json.weather,\n    temperature: $json.temperature,\n    preferences: $json.preferences,\n    travel_type: $json.travel_type,\n    budget: $json.budget,\n    travelers: $json.travelers\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        816,
+        288
+      ],
+      "id": "e6ba0694-cf10-4c8a-bf3f-7e29eadc08b4",
+      "name": "Build Attractions Input"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    destination: $json.destination,\n    country: $json.country,\n    budget: $json.budget,\n    travelers: $json.travelers,\n    preferences: $json.preferences,\n    travel_type: $json.travel_type,\n    weather: $json.weather,\n    days: $json.days\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        928,
+        528
+      ],
+      "id": "cdd227dd-a8d6-494a-8b99-ad991cbb854b",
+      "name": "Build Hotels Input"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    destination: $json.destination,\n    country: $json.country,\n    departure_city: $json.departure_city,\n    travelers: $json.travelers,\n    days: $json.days,\n    travel_type: $json.travel_type,\n    budget: $json.budget,\n    agent_progress: $json.agent_progress\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        912,
+        784
+      ],
+      "id": "111f9aae-a56f-46d8-9362-9f3f542c35c2",
+      "name": "Build Flights Input"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify($json) }}",
+        "options": {
+          "systemMessage": "You are a travel flight expert.\n\nEstimate:\n\n1. Round-trip flight cost per person.\n2. Approximate travel duration.\n3. Suggested airlines.\n\nIf departure_city is empty, assume departure from India.\n\nReturn ONLY JSON.\n\nSchema:\n\n{\n  \"flight_estimate\": {\n    \"price_per_person\": 0,\n    \"currency\": \"INR\",\n    \"duration\": \"\",\n    \"suggested_airlines\": []\n  }\n}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        144,
+        1056
+      ],
+      "id": "a010ac9c-0506-4594-bdb2-5dadb8e10948",
+      "name": "Flights Agent"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: JSON.parse($json.output)\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        1056
+      ],
+      "id": "ef92f766-4cc6-452a-8132-2eb0965fd9b7",
+      "name": "Parse Flights"
+    },
+    {
+      "parameters": {
+        "jsCode": "const previous =\n  $('Merge Hotels').first().json;\n\nreturn [{\n  json: {\n    ...previous,\n    ...$json,\n    agent_progress: [\n      ...(previous.agent_progress || []),\n      'Flights estimated'\n    ]\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        688,
+        1056
+      ],
+      "id": "bf26fff4-3be4-448a-9b3f-100e89f69899",
+      "name": "Merge Flights"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    budget: $json.budget,\n    travelers: $json.travelers,\n    days: $json.days,\n    hotels: $json.hotels,\n    flight_estimate: $json.flight_estimate,\n    activities: $json.activities,\n    destination: $json.destination\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        1056
+      ],
+      "id": "71e0f51a-fe27-4b8c-b5bb-2bd05a78825e",
+      "name": "Build Budget Input"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify($json) }}",
+        "options": {
+          "systemMessage": "You are a travel budgeting expert.\n\nYou will receive travel context in JSON format.\n\nCalculate:\n\n1. Flights\n2. Hotels\n3. Food\n4. Activities\n5. Local transport\n6. Total estimated cost\n7. Whether the trip is within the user's budget.\n\nReturn ONLY valid JSON.\n\nSchema:\n\n{\n  \"budget_breakdown\": {\n    \"flights\": 0,\n    \"hotels\": 0,\n    \"food\": 0,\n    \"activities\": 0,\n    \"local_transport\": 0,\n    \"total_estimated_cost\": 0,\n    \"within_budget\": true,\n    \"budget_status\": \"\"\n  }\n}\n\nRules:\n\n1. All monetary values MUST be returned in INR (Indian Rupees).\n\n2. Use realistic travel cost estimates based on:\n- destination\n- trip duration\n- number of travelers\n- hotel recommendations\n- activities\n- departure city\n\n3. If the user provides a budget, try to keep the estimated total cost within ±15% of the user's budget.\n\n4. If the estimated cost exceeds the budget:\n- reduce hotel costs if possible\n- reduce activity costs if possible\n- suggest a more budget-friendly estimate\n- set:\n  \"within_budget\": false\n\n5. If the estimated cost is within the user's budget:\n- set:\n  \"within_budget\": true\n\n6. Set \"budget_status\" to one of the following:\n\nExamples:\n\n\"Within Budget\"\n\n\"Over Budget by ₹50,000\"\n\n\"Under Budget by ₹25,000\"\n\n7. Ensure:\n\ntotal_estimated_cost =\nflights +\nhotels +\nfood +\nactivities +\nlocal_transport\n\n8. All values must be positive numbers.\n\n9. Return only JSON.\n\n10. Do not explain anything.\n\n11. Do not use markdown."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        160,
+        1344
+      ],
+      "id": "9fb50cc5-d4ee-4b67-8864-b6c8c683d6a1",
+      "name": "Budget Agent"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: JSON.parse($json.output)\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        1344
+      ],
+      "id": "b14259a4-7992-422d-8d73-32526176b395",
+      "name": "Parse Budget"
+    },
+    {
+      "parameters": {
+        "jsCode": "const previous =\n  $('Merge Flights').first().json;\n\nreturn [{\n  json: {\n    ...previous,\n    ...$json,\n    agent_progress: [\n      ...(previous.agent_progress || []),\n      'Budget calculated'\n    ]\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        704,
+        1344
+      ],
+      "id": "05e676ba-2c4a-4144-85db-50238d273ce0",
+      "name": "Merge Budget"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    destination: $json.destination,\n    days: $json.days,\n    travelers: $json.travelers,\n    weather: $json.weather,\n    preferences: $json.preferences,\n    top_attractions: $json.top_attractions,\n    activities: $json.activities,\n    local_food: $json.local_food,\n    hotels: $json.hotels,\n    budget_breakdown: $json.budget_breakdown,\n    travel_type: $json.travel_type\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        912,
+        1344
+      ],
+      "id": "74389201-d139-4b67-bbda-a075b07ebcf5",
+      "name": "Build Itinerary Input"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify($json) }}",
+        "options": {
+          "systemMessage": "You are a professional travel itinerary expert.\n\nCreate a simple itinerary that matches a travel application UI.\n\nIMPORTANT:\n\nGenerate ONLY:\n\n- Morning\n- Afternoon\n- Evening\n\nDo NOT generate hourly schedules.\n\nDo NOT generate timelines.\n\nDo NOT generate:\n- 07:30\n- 09:30\n- 12:30\n- etc.\n\nDo NOT generate:\n- optional day trips\n- optional upgrades\n- reservation sections\n- hotel recommendation objects\n- nested structures.\n\nReturn ONLY valid JSON.\n\nSchema:\n\n{\n  \"itinerary\": [\n    {\n      \"day\": 1,\n      \"title\": \"\",\n      \"overview\": \"\",\n      \"morning\": \"\",\n      \"afternoon\": \"\",\n      \"evening\": \"\",\n      \"tips\": []\n    }\n  ],\n  \"packing_suggestions\": [],\n  \"best_time_to_visit\": \"\",\n  \"summary\": \"\"\n}\n\nRules:\n\n1. Generate exactly the number of days requested.\n\n2. Morning should contain 1-2 activities.\n\n3. Afternoon should contain 1-2 activities.\n\n4. Evening should contain 1 activity.\n\n5. Activities should be realistic.\n\n6. Keep descriptions concise.\n\n7. No nested objects.\n\n8. No markdown.\n\n9. No explanations.\n\n10. Return ONLY valid JSON.\n\n11. All strings must use double quotes.\n\n12. Do not include trailing commas.\n\n13. The response must be parseable by JSON.parse()."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        160,
+        1632
+      ],
+      "id": "1e335d59-74a6-4a72-9f0f-c2cab68cc825",
+      "name": "Itinerary Agent"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: JSON.parse($json.output)\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        1632
+      ],
+      "id": "40237d73-8bd4-4583-b6b6-55a34c87601b",
+      "name": "Parse Itinerary"
+    },
+    {
+      "parameters": {
+        "jsCode": "const previous =\n  $('Merge Budget').first().json;\n\nreturn [{\n  json: {\n    ...previous,\n    ...$json,\n    agent_progress: [\n      ...(previous.agent_progress || []),\n      'Itinerary generated'\n    ]\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        688,
+        1632
+      ],
+      "id": "22c0bc8b-4b74-4314-991c-3d820bfb9dbf",
+      "name": "Merge Itinerary"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    success: true,\n\n    trip_summary: {\n      destination: $json.destination,\n      country: $json.country,\n      duration: `${$json.days} Days`,\n      travelers: $json.travelers,\n      weather: $json.weather,\n      temperature: $json.temperature,\n      best_time_to_visit: $json.best_time_to_visit,\n      summary: $json.summary\n    },\n\n    budget: $json.budget_breakdown,\n\n    flight_estimate: $json.flight_estimate,\n\n    hotels: $json.hotels,\n\n    attractions: $json.top_attractions,\n\n    activities: $json.activities,\n\n    local_food: $json.local_food,\n\n    itinerary: $json.itinerary,\n\n    travel_tips: $json.travel_tips,\n\n    packing_suggestions:\n      $json.packing_suggestions,\n\n    progress:\n      $json.agent_progress,\n\n    budget_status:\n      $json.budget_breakdown?.budget_status,\n\n    within_budget:\n      $json.budget_breakdown?.within_budget,\n\n    pdf_url:\n      $json.pdf_url\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        912,
+        1632
+      ],
+      "id": "cbd88c83-af65-414c-b226-d930bc8e59f3",
+      "name": "Generate Final Package"
+    },
+    {
+      "parameters": {
+        "tableId": "trips",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "departure_city",
+              "fieldValue": "={{ $('Merge Itinerary').first().json.departure_city }}\n"
+            },
+            {
+              "fieldId": "destination",
+              "fieldValue": "={{ $('Merge Itinerary').first().json.destination }}"
+            },
+            {
+              "fieldId": "departure_city",
+              "fieldValue": "={{ $('Merge Itinerary').first().json.departure_city }}"
+            },
+            {
+              "fieldId": "budget",
+              "fieldValue": "={{ $('Merge Itinerary').first().json.budget }}"
+            },
+            {
+              "fieldId": "days",
+              "fieldValue": "={{ $('Merge Itinerary').first().json.days }}"
+            },
+            {
+              "fieldId": "travelers",
+              "fieldValue": "={{ $('Merge Itinerary').first().json.travelers }}"
+            },
+            {
+              "fieldId": "preferences",
+              "fieldValue": "={{ JSON.stringify($('Merge Itinerary').first().json.preferences) }}\n"
+            },
+            {
+              "fieldId": "travel_type",
+              "fieldValue": "={{ $('Merge Itinerary').first().json.travel_type }}"
+            },
+            {
+              "fieldId": "country",
+              "fieldValue": "={{ $('Merge Itinerary').first().json.country }}"
+            },
+            {
+              "fieldId": "capital",
+              "fieldValue": "={{ $('Merge Itinerary').first().json.capital }}\n"
+            },
+            {
+              "fieldId": "currency",
+              "fieldValue": "={{ $('Merge Itinerary').first().json.currency }}"
+            },
+            {
+              "fieldId": "weather",
+              "fieldValue": "={{ $('Merge Itinerary').first().json.weather }}"
+            },
+            {
+              "fieldId": "temperature",
+              "fieldValue": "={{ $('Merge Itinerary').first().json.temperature }}"
+            },
+            {
+              "fieldId": "hotels",
+              "fieldValue": "={{ JSON.stringify($('Merge Itinerary').first().json.hotels) }}"
+            },
+            {
+              "fieldId": "flight_estimate",
+              "fieldValue": "={{ JSON.stringify($('Merge Itinerary').first().json.flight_estimate) }}"
+            },
+            {
+              "fieldId": "budget_breakdown",
+              "fieldValue": "={{ JSON.stringify($('Merge Itinerary').first().json.budget_breakdown) }}"
+            },
+            {
+              "fieldId": "itinerary",
+              "fieldValue": "={{ JSON.stringify($('Merge Itinerary').first().json.itinerary) }}"
+            },
+            {
+              "fieldId": "travel_tips",
+              "fieldValue": "={{ JSON.stringify($('Merge Itinerary').first().json.travel_tips) }}"
+            },
+            {
+              "fieldId": "html_report",
+              "fieldValue": "={{ $('Generate HTML Report').item.json.html }}"
+            },
+            {
+              "fieldId": "pdf_url",
+              "fieldValue": "={{ $json.url }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2080,
+        -32
+      ],
+      "id": "6faba104-c814-43aa-899b-cda02bc12c12",
+      "name": "Save Trip",
+      "credentials": {
+        "supabaseApi": {
+          "id": "7iLdYLUPOfi57pXk",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $('Generate Final Package').first().json;\n\nconst currency = '₹';\n\n// Safely formats a number, falling back to 0 if the value is missing/invalid\nconst fmt = (n) => {\n  const num = Number(n);\n  return Number.isFinite(num) ? num.toLocaleString() : '0';\n};\n\nconst esc = (s) => (s === undefined || s === null ? '' : s);\n\n// ---------------------------------------------------------------------------\n// COLOR PALETTE — every major section gets its own accent color.\n// Subsections inside a card always use a light/neutral tint so the\n// hierarchy (card = bold color, subsection = soft tint) stays consistent.\n// ---------------------------------------------------------------------------\nconst palette = {\n  overview:    { accent: '#2563eb', tint: '#eff6ff' }, // blue\n  budgetGood:  { accent: '#16a34a', tint: '#ecfdf5' }, // green\n  budgetBad:   { accent: '#dc2626', tint: '#fef2f2' }, // red\n  flights:     { accent: '#0284c7', tint: '#f0f9ff' }, // sky\n  attractions: { accent: '#059669', tint: '#ecfdf5' }, // emerald\n  activities:  { accent: '#d97706', tint: '#fffbeb' }, // amber\n  food:        { accent: '#ea580c', tint: '#fff7ed' }, // orange\n  hotels:      { accent: '#7c3aed', tint: '#f5f3ff' }, // purple\n  itinerary:   { accent: '#4f46e5', tint: '#eef2ff' }, // indigo\n  tips:        { accent: '#0d9488', tint: '#f0fdfa' }, // teal\n  packing:     { accent: '#db2777', tint: '#fdf2f8' }, // pink\n  progress:    { accent: '#475569', tint: '#f8fafc' }, // slate\n};\n\nconst cardOpen = (key, title) => `\n<div class=\"card\" style=\"border-top:6px solid ${palette[key].accent};\">\n<h2 class=\"section-title\" style=\"color:${palette[key].accent};\">${title}</h2>\n`;\nconst cardClose = `</div>`;\n\n// ---------------------------------------------------------------------------\n// HOTELS\n// ---------------------------------------------------------------------------\nconst hotelsHtml = (data.hotels || [])\n  .map(\n    (h) => `\n<div class=\"hotel-card\" style=\"background:${palette.hotels.tint}; border-left:5px solid ${palette.hotels.accent};\">\n  <div>\n    <h3>${esc(h.name)}</h3>\n    <p>${esc(h.area)}</p>\n    ${\n      h.description\n        ? `<p style=\"color:#64748b;margin-top:10px;\">${esc(h.description)}</p>`\n        : ''\n    }\n    <span class=\"badge\" style=\"background:${palette.hotels.accent}22; color:${palette.hotels.accent};\">${esc(h.type)}</span>\n  </div>\n  <div class=\"right\">\n    <div class=\"price\" style=\"color:${palette.hotels.accent};\">${currency}${fmt(h.price_per_night)}</div>\n    <div>⭐ ${esc(h.rating)}</div>\n  </div>\n</div>\n`\n  )\n  .join('');\n\n// ---------------------------------------------------------------------------\n// ITINERARY — each day is its own card, accent-colored, with light-tinted\n// subsection boxes for morning/afternoon/evening, tips, accommodation, etc.\n// Handles three schema variants: activities[] (new), string morning/\n// afternoon/evening + tips[] (this payload), and object morning/afternoon/\n// evening with plan/transport_suggestion/estimated_cost (legacy).\n// ---------------------------------------------------------------------------\nconst dayColors = ['#2563eb', '#7c3aed', '#0d9488', '#d97706', '#dc2626', '#059669', '#db2777'];\n\nconst infoBox = (title, innerHtml, tint) => `\n<div class=\"info-box\" style=\"background:${tint};\">\n<h3>${title}</h3>\n${innerHtml}\n</div>\n`;\n\nconst itineraryHtml = (data.itinerary || [])\n  .map((day, idx) => {\n    const dayColor = dayColors[idx % dayColors.length];\n    const dayTint = dayColor + '14'; // very light tint of the day color\n\n    const accommodationPrice =\n      day.accommodation?.price_per_night ??\n      day.accommodation?.price_per_night_per_room_nzd;\n\n    // Blocks common to every schema variant\n    const overviewBlock = day.overview\n      ? infoBox('🧭 Overview', `<p>${esc(day.overview)}</p>`, dayTint)\n      : '';\n\n    const accommodationBlock = day.accommodation\n      ? infoBox(\n          '🏨 Accommodation',\n          `<p><strong>${esc(day.accommodation.name)}</strong></p>\n           <p>${esc(day.accommodation.area)}</p>\n           ${\n             accommodationPrice !== undefined\n               ? `<p>💰 ${currency}${fmt(accommodationPrice)} / night</p>`\n               : ''\n           }`,\n          dayTint\n        )\n      : '';\n\n    const notesBlock = day.notes\n      ? infoBox('📝 Notes', `<p>${esc(day.notes)}</p>`, dayTint)\n      : '';\n\n    const weatherBlock = day.weather_note || day.weather_considerations\n      ? infoBox('🌤 Weather', `<p>${esc(day.weather_note || day.weather_considerations)}</p>`, dayTint)\n      : '';\n\n    const bookingNotesBlock = day.booking_notes\n      ? infoBox('📝 Booking Notes', `<p>${esc(day.booking_notes)}</p>`, dayTint)\n      : '';\n\n    const hotelRecBlock = day.hotel_recommendation\n      ? infoBox('🏨 Hotel Recommendation', `<p>${esc(day.hotel_recommendation)}</p>`, dayTint)\n      : '';\n\n    const tipsBlock = day.tips?.length\n      ? infoBox('💡 Daily Tips', `<ul>${day.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`, dayTint)\n      : '';\n\n    const mealsBlock = day.meals_recommendations?.length\n      ? infoBox('🍽 Meals', `<ul>${day.meals_recommendations.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>`, dayTint)\n      : '';\n\n    const travelTimeBlock = day.travel_time\n      ? infoBox('🚗 Travel Time', `<p>${esc(day.travel_time)}</p>`, dayTint)\n      : '';\n\n    // --- Schema A: activities is an array of plain-text strings ---\n    if (Array.isArray(day.activities)) {\n      return `\n<div class=\"day-card\" style=\"border-left:8px solid ${dayColor};\">\n  <div class=\"day-title\" style=\"color:${dayColor};\">Day ${day.day}</div>\n  <div class=\"day-subtitle\">${esc(day.title || day.location || '')}</div>\n  ${overviewBlock}\n  ${infoBox('📌 Activities', `<ul>${day.activities.map((a) => `<li>${esc(a)}</li>`).join('')}</ul>`, dayTint)}\n  ${travelTimeBlock}\n  ${mealsBlock}\n  ${accommodationBlock}\n  ${notesBlock}\n</div>`;\n    }\n\n    // --- Schema B/C: morning/afternoon/evening as strings or objects, tips[] ---\n    const timeBlock = (label, icon, content) => {\n      if (content === undefined || content === null || content === '') return '';\n      const isObj = typeof content === 'object';\n      const plan = isObj ? content.plan : content;\n      const extras = isObj\n        ? `\n          ${content.transport_suggestion ? `<p><strong>🚕 Transport:</strong> ${esc(content.transport_suggestion)}</p>` : ''}\n          ${content.tips ? `<p><strong>💡 Tips:</strong> ${esc(content.tips)}</p>` : ''}\n          ${content.notes ? `<p><strong>📝 Notes:</strong> ${esc(content.notes)}</p>` : ''}\n          ${content.estimated_cost ? `<p class=\"cost\" style=\"color:${dayColor};\">💰 ${currency}${fmt(content.estimated_cost)}</p>` : ''}\n        `\n        : '';\n      return `\n<div class=\"timeline-item\" style=\"background:${dayTint}; border-left:5px solid ${dayColor};\">\n<h3>${icon} ${label}</h3>\n<p>${esc(plan)}</p>\n${extras}\n</div>`;\n    };\n\n    const timelineHtml = `\n<div class=\"timeline\">\n${timeBlock('Morning', '🌅', day.morning)}\n${timeBlock('Afternoon', '☀️', day.afternoon)}\n${timeBlock('Evening', '🌙', day.evening)}\n</div>`;\n\n    return `\n<div class=\"day-card\" style=\"border-left:8px solid ${dayColor};\">\n  <div class=\"day-title\" style=\"color:${dayColor};\">Day ${day.day}</div>\n  <div class=\"day-subtitle\">${esc(day.title || day.location || '')}</div>\n  ${overviewBlock}\n  ${timelineHtml}\n  ${accommodationBlock}\n  ${weatherBlock}\n  ${tipsBlock}\n  ${hotelRecBlock}\n  ${bookingNotesBlock}\n  ${notesBlock}\n</div>`;\n  })\n  .join('');\n\n// ---------------------------------------------------------------------------\n// SIMPLE LIST SECTIONS\n// ---------------------------------------------------------------------------\nconst tipsHtml = (data.travel_tips || []).map((t) => `<li>${esc(t)}</li>`).join('');\nconst packingHtml = (data.packing_suggestions || []).map((t) => `<li>${esc(t)}</li>`).join('');\nconst attractionsList = (data.attractions || []).map((a) => `<li>${esc(a)}</li>`).join('');\nconst activitiesList = (data.activities || []).map((a) => `<li>${esc(a)}</li>`).join('');\nconst foodList = (data.local_food || []).map((f) => `<li>${esc(f)}</li>`).join('');\n\n// Progress checklist — rendered as tidy status pills\nconst progressHtml = (data.progress || [])\n  .map(\n    (p) => `\n<div class=\"progress-pill\" style=\"background:${palette.progress.tint}; border:1px solid ${palette.progress.accent}33;\">\n  <span class=\"check\" style=\"color:${palette.progress.accent};\">✔</span> ${esc(p)}\n</div>`\n  )\n  .join('');\n\n// ---------------------------------------------------------------------------\n// FLIGHTS\n// ---------------------------------------------------------------------------\nconst flightsHtml = data.flight_estimate\n  ? `\n${cardOpen('flights', '✈ Flight Information')}\n<div class=\"budget-grid\">\n  <div class=\"budget-item\" style=\"background:${palette.flights.tint};\">\n    <strong>Price Per Person</strong>\n    <p>${currency}${fmt(data.flight_estimate.price_per_person)}</p>\n  </div>\n  <div class=\"budget-item\" style=\"background:${palette.flights.tint};\">\n    <strong>Flight Duration</strong>\n    <p>${esc(data.flight_estimate.duration)}</p>\n  </div>\n  <div class=\"budget-item\" style=\"background:${palette.flights.tint};\">\n    <strong>Suggested Airlines</strong>\n    <p>${(data.flight_estimate.suggested_airlines || []).join(', ')}</p>\n  </div>\n</div>\n${cardClose}\n`\n  : '';\n\nconst attractionsHtml = (data.attractions || []).length\n  ? `${cardOpen('attractions', '🏙 Top Attractions')}<ul>${attractionsList}</ul>${cardClose}`\n  : '';\n\nconst activitiesHtml = (data.activities || []).length\n  ? `${cardOpen('activities', '🎯 Recommended Activities')}<ul>${activitiesList}</ul>${cardClose}`\n  : '';\n\nconst foodHtml = (data.local_food || []).length\n  ? `${cardOpen('food', '🍽 Local Food To Try')}<ul>${foodList}</ul>${cardClose}`\n  : '';\n\nconst overviewHtml = data.trip_summary?.summary\n  ? `\n${cardOpen('overview', '🌍 Trip Overview')}\n<p style=\"line-height:1.8; font-size:16px; color:#475569;\">${esc(data.trip_summary.summary)}</p>\n${\n  data.trip_summary.best_time_to_visit\n    ? `<p style=\"margin-top:20px;\"><strong>📅 Best Time To Visit:</strong> ${esc(data.trip_summary.best_time_to_visit)}</p>`\n    : ''\n}\n${cardClose}\n`\n  : '';\n\nconst budgetTheme = data.within_budget === false ? palette.budgetBad : palette.budgetGood;\n\nconst html = `\n<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"UTF-8\">\n<style>\n\nbody{\n  font-family:Arial,sans-serif;\n  margin:0;\n  padding:0;\n  background:#f4f7fc;\n  color:#222;\n}\n\n.container{ padding:35px; max-width:1000px; margin:0 auto; }\n\n.hero{\n  background:linear-gradient(135deg,#2563eb,#06b6d4);\n  color:white;\n  padding:50px;\n  border-radius:25px;\n}\n.hero h1{ margin:0; font-size:42px; }\n.hero p{ font-size:18px; margin-top:10px; opacity:0.95; }\n\n.stats{ display:flex; gap:20px; margin-top:35px; flex-wrap:wrap; }\n.stat{ flex:1; min-width:120px; background:rgba(255,255,255,0.15); padding:20px; border-radius:18px; text-align:center; }\n.stat h2{ margin:0; font-size:28px; }\n\n.card{\n  background:white;\n  margin-top:30px;\n  padding:30px;\n  border-radius:25px;\n  box-shadow:0 10px 30px rgba(0,0,0,0.08);\n}\n\n.section-title{ font-size:28px; margin-bottom:25px; margin-top:0; }\n\n.budget-grid{ display:grid; grid-template-columns:1fr 1fr; gap:20px; }\n.budget-item{ padding:20px; border-radius:18px; }\n\n.hotel-card{\n  display:flex; justify-content:space-between; align-items:center;\n  padding:20px; border-radius:18px; margin-bottom:15px;\n}\n.badge{ display:inline-block; padding:6px 12px; border-radius:20px; font-size:12px; margin-top:8px; }\n.price{ font-size:22px; font-weight:bold; }\n.right{ text-align:right; }\n\n.day-card{\n  background:white; padding:30px; border-radius:24px; margin-bottom:30px;\n  box-shadow:0 8px 25px rgba(0,0,0,0.08);\n}\n.day-title{ font-size:28px; font-weight:bold; }\n.day-subtitle{ font-size:20px; color:#475569; margin-top:5px; margin-bottom:25px; }\n\n.timeline{ display:flex; flex-direction:column; gap:20px; }\n.timeline-item{ padding:20px; border-radius:18px; }\n\n.info-box{ padding:20px; border-radius:18px; margin-top:20px; }\n.info-box h3{ margin-top:0; }\n\n.cost{ font-weight:bold; }\n\nul{ padding-left:20px; }\n\n.budget-status{ padding:25px; border-radius:20px; text-align:center; border:2px solid; }\n\n.progress-grid{ display:flex; flex-wrap:wrap; gap:12px; }\n.progress-pill{ padding:10px 16px; border-radius:20px; font-size:14px; }\n.progress-pill .check{ font-weight:bold; margin-right:6px; }\n\n.footer{ margin-top:50px; text-align:center; font-size:14px; color:#666; }\n\n</style>\n</head>\n<body>\n<div class=\"container\">\n\n<div class=\"hero\">\n  <h1>🌍 TravelOps AI</h1>\n  <p>${esc(data.trip_summary?.destination)}${data.trip_summary?.country ? `, ${esc(data.trip_summary.country)}` : ''}</p>\n  <p>Generated on: ${new Date().toLocaleDateString()}</p>\n  <div class=\"stats\">\n    <div class=\"stat\"><h2>${esc(data.trip_summary?.duration) || 'N/A'}</h2><p>Duration</p></div>\n    <div class=\"stat\"><h2>${esc(data.trip_summary?.travelers) || 1}</h2><p>Travelers</p></div>\n    <div class=\"stat\"><h2>${data.trip_summary?.temperature !== undefined ? `${data.trip_summary.temperature}°C` : 'N/A'}</h2><p>${esc(data.trip_summary?.weather)}</p></div>\n    <div class=\"stat\"><h2>₹ INR</h2><p>Pricing Currency</p></div>\n  </div>\n</div>\n\n${cardOpen(data.within_budget === false ? 'budgetBad' : 'budgetGood', '🎯 Budget Compatibility')}\n<div class=\"budget-status\" style=\"background:${budgetTheme.tint}; border-color:${budgetTheme.accent}; color:${budgetTheme.accent};\">\n  <h3>${data.within_budget === false ? '🔴 Over Budget' : '🟢 Within Budget'}</h3>\n  <p>${esc(data.budget_status)}</p>\n  <p>Estimated Cost<br><br><strong>${currency}${fmt(data.budget?.total_estimated_cost)}</strong></p>\n</div>\n${cardClose}\n\n${cardOpen('overview', '💰 Budget Summary')}\n<div class=\"budget-grid\">\n  <div class=\"budget-item\" style=\"background:${palette.overview.tint};\"><strong>Flights</strong><p>${currency}${fmt(data.budget?.flights)}</p></div>\n  <div class=\"budget-item\" style=\"background:${palette.overview.tint};\"><strong>Hotels</strong><p>${currency}${fmt(data.budget?.hotels)}</p></div>\n  <div class=\"budget-item\" style=\"background:${palette.overview.tint};\"><strong>Food</strong><p>${currency}${fmt(data.budget?.food)}</p></div>\n  <div class=\"budget-item\" style=\"background:${palette.overview.tint};\"><strong>Activities</strong><p>${currency}${fmt(data.budget?.activities)}</p></div>\n  <div class=\"budget-item\" style=\"background:${palette.overview.tint};\"><strong>Local Transport</strong><p>${currency}${fmt(data.budget?.local_transport)}</p></div>\n  <div class=\"budget-item\" style=\"background:${palette.overview.tint};\"><strong>Total Cost</strong><p><strong>${currency}${fmt(data.budget?.total_estimated_cost)}</strong></p></div>\n</div>\n${cardClose}\n\n${overviewHtml}\n${flightsHtml}\n${attractionsHtml}\n${activitiesHtml}\n${foodHtml}\n\n${cardOpen('hotels', '🏨 Recommended Hotels')}\n${hotelsHtml || '<p>No hotel recommendations available.</p>'}\n${cardClose}\n\n${cardOpen('itinerary', '📅 Day-wise Itinerary')}\n${itineraryHtml || '<p>No itinerary available.</p>'}\n${cardClose}\n\n${cardOpen('tips', '🧳 Travel Tips')}\n${tipsHtml ? `<ul>${tipsHtml}</ul>` : '<p>No travel tips available.</p>'}\n${cardClose}\n\n${cardOpen('packing', '🎒 Packing Suggestions')}\n${packingHtml ? `<ul>${packingHtml}</ul>` : '<p>No packing suggestions available.</p>'}\n${cardClose}\n\n${\n  (data.progress || []).length\n    ? `${cardOpen('progress', '⚙️ Generation Progress')}<div class=\"progress-grid\">${progressHtml}</div>${cardClose}`\n    : ''\n}\n\n<div class=\"footer\">\n  Generated by TravelOps AI • Agentic Travel Planning Platform\n  <br><br>\n  This itinerary is AI-generated and prices are estimates that may vary based on availability and season.\n</div>\n\n</div>\n</body>\n</html>\n`;\n\nreturn [\n  {\n    json: {\n      html\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1664,
+        -32
+      ],
+      "id": "4fc3ed21-6655-4d01-9f52-c1119ff00950",
+      "name": "Generate HTML Report",
+      "retryOnFail": true,
+      "maxTries": 2
+    },
+    {
+      "parameters": {
+        "jsCode": "const trip =\n  $('Generate Final Package').first().json;\n\nreturn [{\n  json: {\n    success: true,\n\n    generated_at: new Date().toISOString(),\n\n    trip_summary: trip.trip_summary,\n\n    budget: trip.budget,\n\n    budget_status: trip.budget_status,\n\n    within_budget: trip.within_budget,\n\n    flight_estimate: trip.flight_estimate,\n\n    hotels: trip.hotels,\n\n    attractions: trip.attractions,\n\n    activities: trip.activities,\n\n    local_food: trip.local_food,\n\n    itinerary: trip.itinerary,\n\n    travel_tips: trip.travel_tips,\n\n    packing_suggestions:\n      trip.packing_suggestions,\n\n    progress:\n      trip.progress,\n\n    pdf_url:$input.first().json.pdf_url\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2256,
+        -32
+      ],
+      "id": "102c3d78-3422-4874-b9bc-844ee7c20b8c",
+      "name": "Build Final Response"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "TravelOpesAI",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -416,
+        -32
+      ],
+      "id": "709474a5-2a19-4f67-b622-ba02dc13d142",
+      "name": "Webhook",
+      "webhookId": "221ca920-d68a-4d30-a210-50ac2b75a557"
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2464,
+        -32
+      ],
+      "id": "da6e6b60-f1df-457e-8c48-64227750b612",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.countrystatecity.in/v1/countries/{{ $json.iso2 }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-CSCAPI-KEY",
+              "value": "43dbea396799be3e4e365bf1bd4f26670693e15f1f2108314fdeaa12340afb36"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1120,
+        -32
+      ],
+      "id": "69b8ea66-1938-4b34-a3f7-41224cf695c9",
+      "name": "Get Country Details (countrystatecity)"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.open-meteo.com/v1/forecast?latitude={{ $json.latitude }}&longitude={{ $json.longitude }}&current=temperature_2m,weather_code,wind_speed_10m,is_day",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        400,
+        288
+      ],
+      "id": "9609fbcc-4c68-41a0-b6eb-1adab4ac831e",
+      "name": "Get Weather(Open-Meteo)"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.pdfshift.io/v3/convert/pdf",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "sk_f176f6c982699441216ad343fbb51a352f5d0493"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "source",
+              "value": "={{$json.html}}"
+            },
+            {
+              "name": "format",
+              "value": "210mmx2000mm"
+            },
+            {
+              "name": "sandbox",
+              "value": "true"
+            },
+            {
+              "name": "filename",
+              "value": "Travel_trip.pdf"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1872,
+        -32
+      ],
+      "id": "a343ad75-bf48-4092-ae4a-e3d5796b5db4",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        48,
+        -208
+      ],
+      "id": "449f22a7-53ad-43df-9e80-56ccc3caa0b8",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "JH0sEJatvNym2pKX",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        -144,
+        544
+      ],
+      "id": "9930de94-7852-43c9-bbfc-eb8157a6e5d4",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "JH0sEJatvNym2pKX",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        -144,
+        816
+      ],
+      "id": "1411d60e-a168-45d8-ae3e-2234d73b7ed3",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "JH0sEJatvNym2pKX",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        -128,
+        1056
+      ],
+      "id": "802f8959-f310-4c74-85ac-a1533a002341",
+      "name": "Google Gemini Chat Model3",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "JH0sEJatvNym2pKX",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        -128,
+        1312
+      ],
+      "id": "29ffd4e9-c126-439e-b112-126af29a3fd7",
+      "name": "Google Gemini Chat Model4",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "JH0sEJatvNym2pKX",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        -112,
+        1584
+      ],
+      "id": "e31bf03d-c932-4fcd-8020-9c71cca3fe7a",
+      "name": "Google Gemini Chat Model5",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "JH0sEJatvNym2pKX",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Supervisor Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Supervisor Agent": {
+      "main": [
+        [
+          {
+            "node": "Parse JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse JSON": {
+      "main": [
+        [
+          {
+            "node": "Initialize Agent State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Country Details": {
+      "main": [
+        [
+          {
+            "node": "Get Weather(Open-Meteo)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Coordinates": {
+      "main": [
+        [
+          {
+            "node": "Get Country Details (countrystatecity)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Destination Coordinates (Nominatim)": {
+      "main": [
+        [
+          {
+            "node": "Format Coordinates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Weather": {
+      "main": [
+        [
+          {
+            "node": "Build Attractions Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attractions Agent": {
+      "main": [
+        [
+          {
+            "node": "Parse Attractions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Attractions": {
+      "main": [
+        [
+          {
+            "node": "Merge Attractions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Attractions": {
+      "main": [
+        [
+          {
+            "node": "Build Hotels Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hotels Agent": {
+      "main": [
+        [
+          {
+            "node": "Parse Hotels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Hotels": {
+      "main": [
+        [
+          {
+            "node": "Merge Hotels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Initialize Agent State": {
+      "main": [
+        [
+          {
+            "node": "Get Destination Coordinates (Nominatim)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Attractions Input": {
+      "main": [
+        [
+          {
+            "node": "Attractions Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Hotels Input": {
+      "main": [
+        [
+          {
+            "node": "Hotels Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Hotels": {
+      "main": [
+        [
+          {
+            "node": "Build Flights Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Flights Input": {
+      "main": [
+        [
+          {
+            "node": "Flights Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Flights Agent": {
+      "main": [
+        [
+          {
+            "node": "Parse Flights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Flights": {
+      "main": [
+        [
+          {
+            "node": "Merge Flights",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Flights": {
+      "main": [
+        [
+          {
+            "node": "Build Budget Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Budget Agent": {
+      "main": [
+        [
+          {
+            "node": "Parse Budget",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Budget Input": {
+      "main": [
+        [
+          {
+            "node": "Budget Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Budget": {
+      "main": [
+        [
+          {
+            "node": "Merge Budget",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Budget": {
+      "main": [
+        [
+          {
+            "node": "Build Itinerary Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Itinerary Input": {
+      "main": [
+        [
+          {
+            "node": "Itinerary Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Itinerary Agent": {
+      "main": [
+        [
+          {
+            "node": "Parse Itinerary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Itinerary": {
+      "main": [
+        [
+          {
+            "node": "Merge Itinerary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Itinerary": {
+      "main": [
+        [
+          {
+            "node": "Generate Final Package",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Final Package": {
+      "main": [
+        [
+          {
+            "node": "Generate HTML Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Trip": {
+      "main": [
+        [
+          {
+            "node": "Build Final Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate HTML Report": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Final Response": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Country Details (countrystatecity)": {
+      "main": [
+        [
+          {
+            "node": "Format Country Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Weather(Open-Meteo)": {
+      "main": [
+        [
+          {
+            "node": "Format Weather",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Save Trip",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Supervisor Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model5": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Itinerary Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model4": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Budget Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Flights Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Hotels Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Attractions Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "4a5dfaf0-fd12-4dd4-97eb-3faeb4870989",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ae031b51ac67ffb7d2c7b02a6b5e7e2194c004026c1de4ff86646520e6420515"
+  },
+  "nodeGroups": [],
+  "id": "aZuXVdWMWJbCEub5",
+  "tags": []
+}

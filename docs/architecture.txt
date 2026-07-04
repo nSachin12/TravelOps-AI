@@ -1,0 +1,23 @@
+TravelOps AI Architecture
+
+User
+ ↓
+Lovable Frontend
+ ↓
+n8n Webhook
+ ↓
+AI Agents
+ ├── Weather
+ ├── Attractions
+ ├── Hotels
+ ├── Flights
+ ├── Budget
+ └── Itinerary
+ ↓
+Generate HTML
+ ↓
+Generate PDF
+ ↓
+Supabase Storage
+ ↓
+Frontend Response
