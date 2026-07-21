@@ -1,0 +1,19 @@
+name: Keep Supabase Alive
+
+on:
+  schedule:
+    - cron: '0 12 */5 * *'   # Every 5 days at 12:00 UTC
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ping Project 1
+        run: |
+          curl -I https://iaydislaqzsdjpgsekhe.supabase.co
+
+      - name: Ping Project 2
+        run: |
+          curl -I https://ykujcjrtbwsqdyyirtdd.supabase.co
